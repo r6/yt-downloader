@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>yt-dlp Downloader</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <h1>yt-dlp</h1>
+    <img src="icons/logo.png" alt="">
+  </header>
+
+  <form id="form">
+    <label class="field">
+      <span>Link</span>
+      <input id="url" type="url" placeholder="https://" spellcheck="false" autocomplete="off" required>
+    </label>
+
+    <fieldset class="segments" id="formats">
+      <legend>Format</legend>
+      <label><input type="radio" name="format" value="video" checked><span>Video</span></label>
+      <label><input type="radio" name="format" value="audio"><span>MP3</span></label>
+    </fieldset>
+
+    <fieldset class="segments" id="qualities">
+      <legend>Max quality</legend>
+      <label><input type="radio" name="quality" value="best" checked><span>Best</span></label>
+      <label><input type="radio" name="quality" value="2160"><span>4K</span></label>
+      <label><input type="radio" name="quality" value="1440"><span>1440</span></label>
+      <label><input type="radio" name="quality" value="1080"><span>1080</span></label>
+      <label><input type="radio" name="quality" value="720"><span>720</span></label>
+      <label><input type="radio" name="quality" value="480"><span>480</span></label>
+      <label><input type="radio" name="quality" value="360"><span>360</span></label>
+    </fieldset>
+
+    <button class="primary" id="download">Download</button>
+  </form>
+
+  <section id="job" aria-live="polite" hidden>
+    <p id="title"></p>
+    <div id="bar" role="progressbar" aria-label="Download progress" aria-valuemin="0" aria-valuemax="100"><div></div></div>
+    <div class="row">
+      <p id="detail"></p>
+      <button id="cancel" type="button">Cancel</button>
+    </div>
+  </section>
+
+  <script src="popup.js"></script>
+</body>
+</html>

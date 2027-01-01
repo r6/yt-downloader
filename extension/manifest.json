@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "yt-dlp Downloader",
+  "version": "2.0.0",
+  "description": "Download the video or audio on any page with yt-dlp.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA4ny4ZVL+LIwbEKQUPrWtMivtYAH9sCbvQ5hH9WhkXm+pPVgeFYEOrGbnAMqtlXhTQzHrhPiDpYzBms/D1a4JHQkthukEWcBj0Rtl5SapEfavldF+iLTe+a0MNgyC72Ba0lX3Z867t/CrGDZXJ8MP6dmpQBDjtl+17hI7VMEqlMUkOOM8yQXA+YFqFjjHrRpKp6XPDibyayhckrJxNXoAWjFpsV/oOBCqOvpMN8TOCETO+btsMN3y4v/OTotd0cByQC/CpceEB8ljzywf3bpH8814fARu93V3DLCo7Vy1t8SB3P1uV+y/x40PiT/1iSsMDtpEB+bt/r02BihFPCG/TQIDAQAB",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "activeTab",
+    "contextMenus",
+    "nativeMessaging",
+    "notifications",
+    "storage"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Download with yt-dlp",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
