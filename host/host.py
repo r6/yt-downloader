@@ -22,6 +22,10 @@ SCRIPTS = VENV / "Scripts"
 UPDATE_STAMP = VENV / "last-update"
 PACKAGES = ["yt-dlp[default,deno,curl-cffi]"]
 DAY = 24 * 60 * 60
+PATH_KEYS = [
+    (winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"),
+    (winreg.HKEY_CURRENT_USER, "Environment"),
+]
 DOWNLOADS_KEY = r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders"
 DOWNLOADS_ID = "{374DE290-123F-4565-9164-39C4925E467B}"
 
@@ -43,6 +47,23 @@ def send(type, **data):
     body = json.dumps({"type": type, **data}).encode()
     sys.stdout.buffer.write(struct.pack("=I", len(body)) + body)
     sys.stdout.buffer.flush()
+
+
+def read_registry(root, key, name):
+    try:
+        with winreg.OpenKey(root, key) as handle:
+            return os.path.expandvars(winreg.QueryValueEx(handle, name)[0])
+    except FileNotFoundError:
+        return None
+
+
+def refresh_path():
+    """Add what is on the PATH now to the one we inherited.
+
+    Chrome hands down the PATH from when it started, which lacks anything installed since, such as ffmpeg.
+    """
+    current = [read_registry(root, key, "Path") for root, key in PATH_KEYS]
+    os.environ["PATH"] = os.pathsep.join([os.environ["PATH"], *filter(None, current)])
 
 
 def status(text):
@@ -162,11 +183,7 @@ def kill_running():
 
 
 def downloads_folder():
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, DOWNLOADS_KEY) as key:
-        try:
-            return Path(os.path.expandvars(winreg.QueryValueEx(key, DOWNLOADS_ID)[0]))
-        except FileNotFoundError:
-            return Path.home() / "Downloads"
+    return Path(read_registry(winreg.HKEY_CURRENT_USER, DOWNLOADS_KEY, DOWNLOADS_ID) or Path.home() / "Downloads")
 
 
 def move_to_downloads(path):
@@ -211,6 +228,7 @@ def main():
     job = receive()
     if not job:
         return
+    refresh_path()
     # Everything happens in a scratch folder so a cancelled or failed download leaves nothing behind.
     with tempfile.TemporaryDirectory(prefix="ytdlp-", ignore_cleanup_errors=True) as folder:
         worker = threading.Thread(target=download, args=(job, folder))

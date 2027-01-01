@@ -20,11 +20,13 @@ MANIFEST = HOST / f"{HOST_NAME}.json"
 def install():
     if sys.version_info < (3, 11):
         sys.exit(f"Python 3.11 or newer is required. This is {sys.version.split()[0]}.")
-    if not shutil.which("ffmpeg"):
-        print("Warning: ffmpeg is missing and downloads need it. Install it with: winget install ffmpeg\n")
 
     sys.path.insert(0, str(HOST))
-    from host import PACKAGES, UPDATE_STAMP
+    from host import PACKAGES, UPDATE_STAMP, refresh_path
+
+    refresh_path()
+    if not shutil.which("ffmpeg"):
+        print("Warning: ffmpeg is missing and downloads need it. Install it with: winget install ffmpeg\n")
 
     print("Installing yt-dlp (about a minute)...")
     venv.create(VENV, with_pip=True)
