@@ -22,7 +22,7 @@ def install():
         sys.exit(f"Python 3.11 or newer is required. This is {sys.version.split()[0]}.")
 
     sys.path.insert(0, str(HOST))
-    from host import PACKAGES, UPDATE_STAMP, refresh_path
+    from host import PACKAGES, mark_updated, refresh_path
 
     refresh_path()
     if not shutil.which("ffmpeg"):
@@ -32,7 +32,7 @@ def install():
     venv.create(VENV, with_pip=True)
     python = VENV / "Scripts" / "python.exe"
     subprocess.run([python, "-m", "pip", "install", "--quiet", "--upgrade", "pip", *PACKAGES], check=True)
-    UPDATE_STAMP.touch()
+    mark_updated()
 
     MANIFEST.write_text(json.dumps({
         "name": HOST_NAME,

@@ -1,5 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const form = $("form");
+const SPOTIFY = /^(https?:\/\/open\.spotify\.com\/|spotify:)/;
+let format = "video";
 
 init();
 
@@ -10,9 +12,9 @@ async function init() {
     chrome.storage.session.get("job"),
   ]);
   if (/^https?:/.test(tab?.url)) $("url").value = tab.url;
-  form.elements.format.value = saved.format;
+  format = saved.format;
   form.elements.quality.value = saved.quality;
-  syncQuality();
+  syncForm();
   render(job);
 }
 
@@ -20,9 +22,12 @@ chrome.storage.session.onChanged.addListener(({ job }) => {
   if (job) render(job.newValue);
 });
 
-form.addEventListener("change", () => {
-  syncQuality();
-  chrome.storage.local.set({ format: form.elements.format.value, quality: form.elements.quality.value });
+$("url").addEventListener("input", syncForm);
+
+form.addEventListener("change", ({ target }) => {
+  if (target.name === "format") format = target.value;
+  syncForm();
+  chrome.storage.local.set({ format, quality: form.elements.quality.value });
 });
 
 form.addEventListener("submit", (event) => {
@@ -37,7 +42,11 @@ form.addEventListener("submit", (event) => {
 
 $("cancel").addEventListener("click", () => chrome.runtime.sendMessage({ type: "cancel" }));
 
-function syncQuality() {
+function syncForm() {
+  // Spotify only has audio. The saved choice stays as it is for the next page.
+  const spotify = SPOTIFY.test($("url").value.trim());
+  form.elements.format.value = spotify ? "audio" : format;
+  $("formats").disabled = spotify;
   $("qualities").disabled = form.elements.format.value === "audio";
 }
 

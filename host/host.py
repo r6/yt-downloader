@@ -20,12 +20,13 @@ from pathlib import Path
 VENV = Path(__file__).resolve().parent / "venv"
 SCRIPTS = VENV / "Scripts"
 UPDATE_STAMP = VENV / "last-update"
-PACKAGES = ["yt-dlp[default,deno,curl-cffi]"]
+PACKAGES = ["yt-dlp[default,deno,curl-cffi]", "ytmusicapi", "mutagen", "requests"]
 DAY = 24 * 60 * 60
 PATH_KEYS = [
     (winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"),
     (winreg.HKEY_CURRENT_USER, "Environment"),
 ]
+SPOTIFY = re.compile(r"https?://open\.spotify\.com/|spotify:")
 DOWNLOADS_KEY = r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders"
 DOWNLOADS_ID = "{374DE290-123F-4565-9164-39C4925E467B}"
 
@@ -70,12 +71,25 @@ def status(text):
     send("progress", status=text, percent=None)
 
 
+def mark_updated():
+    UPDATE_STAMP.write_text("\n".join(PACKAGES), encoding="utf-8")
+
+
+def is_up_to_date(max_age):
+    """The stamp lists the packages it covers, so a helper that starts to need a new one installs it."""
+    return (
+        UPDATE_STAMP.exists()
+        and UPDATE_STAMP.read_text(encoding="utf-8").splitlines() == PACKAGES
+        and time.time() - UPDATE_STAMP.stat().st_mtime < max_age
+    )
+
+
 def update_ytdlp(max_age):
     """Update yt-dlp unless that happened within max_age seconds. Returns whether the version changed.
 
     Sites break old versions within weeks, so a stale yt-dlp is the most likely reason for a failure.
     """
-    if UPDATE_STAMP.exists() and time.time() - UPDATE_STAMP.stat().st_mtime < max_age:
+    if is_up_to_date(max_age):
         return False
     status("Updating yt-dlp")
     before = version("yt-dlp")
@@ -87,7 +101,7 @@ def update_ytdlp(max_age):
         creationflags=subprocess.CREATE_NO_WINDOW,
     )
     if pip.returncode == 0:
-        UPDATE_STAMP.touch()
+        mark_updated()
     return version("yt-dlp") != before
 
 
@@ -99,7 +113,14 @@ def format_args(format, quality):
     return ["-S", f"{res},fps,vcodec:h264,acodec:aac", "--merge-output-format", "mp4", "--remux-video", "mp4"]
 
 
-def run_ytdlp(url, format, quality, folder):
+def title_args(title):
+    """Make yt-dlp use this title, and name the file after it."""
+    if not title:
+        return []
+    return ["--replace-in-metadata", "title", r"(?s)\A.*\Z", title.replace("\\", r"\\")]
+
+
+def run_ytdlp(url, format, quality, folder, title=None):
     """Download url into folder. Returns (path, None) or (None, error)."""
     global running
     command = [
@@ -111,6 +132,7 @@ def run_ytdlp(url, format, quality, folder):
         "--progress-template", "postprocess:@processing",
         "--print", f"before_dl:@info {INFO}",
         "--print", "after_move:@file %(filepath)s",
+        *title_args(title),
         *format_args(format, quality),
         "--", url,
     ]
@@ -155,7 +177,7 @@ def run_ytdlp(url, format, quality, folder):
                 )
                 send("progress", status="Downloading", percent=percent,
                      speed=progress.get("speed"), eta=progress.get("eta"))
-        elif tag == "@processing":
+        elif tag == "@processing" and part:
             status("Converting to MP3" if format == "audio" else "Finishing up")
         elif tag == "@file":
             path = rest
@@ -165,6 +187,27 @@ def run_ytdlp(url, format, quality, folder):
     if path:
         return path, None
     return None, error or "yt-dlp found nothing to download at that link."
+
+
+def run_spotify(url, folder):
+    """Download the song behind a Spotify link as a tagged MP3. Returns (path, None) or (None, error)."""
+    # Imported here because install.py imports this file before the packages exist.
+    import spotify
+
+    try:
+        status("Reading the Spotify link")
+        track = spotify.read_track(url)
+        send("progress", title=track.label, status="Finding it on YouTube Music", percent=None)
+        source = spotify.find_on_youtube(track)
+    except spotify.SpotifyError as problem:
+        return None, str(problem)
+    if cancelled.is_set():
+        return None, None
+    path, error = run_ytdlp(source, "audio", "best", folder, title=track.label)
+    if path:
+        status("Adding the song details")
+        spotify.tag(path, track)
+    return path, error
 
 
 def clean_error(text):
@@ -199,7 +242,10 @@ def move_to_downloads(path):
 
 def try_urls(job, folder):
     for url in job["urls"]:
-        path, error = run_ytdlp(url, job["format"], job["quality"], folder)
+        if SPOTIFY.match(url):
+            path, error = run_spotify(url, folder)
+        else:
+            path, error = run_ytdlp(url, job["format"], job["quality"], folder)
         if path or cancelled.is_set():
             break
     return path, error
